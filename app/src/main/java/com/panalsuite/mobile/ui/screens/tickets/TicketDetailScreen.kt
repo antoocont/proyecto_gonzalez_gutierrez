@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,8 +33,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,11 +58,19 @@ import com.panalsuite.mobile.util.TimeFormat
 @Composable
 fun TicketDetailScreen(
     viewModel: TicketDetailViewModel,
+    onEdit: (Long) -> Unit,
+    onDeleted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
     val ticket = state.ticket
+    var confirmTicketDelete by remember { mutableStateOf(false) }
+    var commentToDelete by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(state.isDeleted) {
+        if (state.isDeleted) onDeleted()
+    }
 
     if (state.isLoading) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -86,6 +102,29 @@ fun TicketDetailScreen(
         return
     }
 
+    if (confirmTicketDelete) {
+        ConfirmDialog(
+            title = stringResource(R.string.ticket_delete_title),
+            message = stringResource(R.string.ticket_delete_message),
+            onConfirm = {
+                confirmTicketDelete = false
+                viewModel.onDeleteTicket()
+            },
+            onDismiss = { confirmTicketDelete = false }
+        )
+    }
+    commentToDelete?.let { commentId ->
+        ConfirmDialog(
+            title = stringResource(R.string.comment_delete_title),
+            message = stringResource(R.string.comment_delete_message),
+            onConfirm = {
+                commentToDelete = null
+                viewModel.onDeleteComment(commentId)
+            },
+            onDismiss = { commentToDelete = null }
+        )
+    }
+
     Column(modifier = modifier.fillMaxSize().imePadding()) {
         if (state.isWorking) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -111,6 +150,17 @@ fun TicketDetailScreen(
                     assigneeName = state.assigneeName
                 )
             }
+            if (state.canEdit || state.canDelete) {
+                item(key = "owner-actions") {
+                    OwnerActions(
+                        canEdit = state.canEdit,
+                        canDelete = state.canDelete,
+                        enabled = !state.isWorking,
+                        onEdit = { onEdit(ticket.id) },
+                        onDelete = { confirmTicketDelete = true }
+                    )
+                }
+            }
             if (state.canManage) {
                 item(key = "manage") {
                     ManageCard(
@@ -135,7 +185,11 @@ fun TicketDetailScreen(
                 }
             } else {
                 items(state.comments, key = { "comment-${it.id}" }) { comment ->
-                    CommentBubble(comment)
+                    CommentBubble(
+                        comment = comment,
+                        enabled = !state.isWorking,
+                        onDelete = { commentToDelete = comment.id }
+                    )
                 }
             }
             item(key = "history-title") {
@@ -281,6 +335,67 @@ private fun ManageCard(
 }
 
 @Composable
+private fun OwnerActions(
+    canEdit: Boolean,
+    canDelete: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (canEdit) {
+            OutlinedButton(onClick = onEdit, enabled = enabled, modifier = Modifier.weight(1f)) {
+                Icon(imageVector = Icons.Outlined.Edit, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.ticket_edit))
+            }
+        }
+        if (canDelete) {
+            OutlinedButton(onClick = onDelete, enabled = enabled, modifier = Modifier.weight(1f)) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.ticket_delete),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    message: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.action_delete),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
+}
+
+@Composable
 private fun SectionTitle(text: String) {
     Text(
         text = text,
@@ -291,7 +406,11 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun CommentBubble(comment: CommentItem) {
+private fun CommentBubble(
+    comment: CommentItem,
+    enabled: Boolean,
+    onDelete: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -307,11 +426,22 @@ private fun CommentBubble(comment: CommentItem) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = TimeFormat.relative(comment.createdAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = TimeFormat.relative(comment.createdAt),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (comment.canDelete) {
+                        IconButton(onClick = onDelete, enabled = enabled) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.comment_delete),
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
             }
             Text(
                 text = comment.message,
