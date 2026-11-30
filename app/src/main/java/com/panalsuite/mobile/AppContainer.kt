@@ -6,8 +6,10 @@ import com.panalsuite.mobile.data.local.DatabaseSeeder
 import com.panalsuite.mobile.data.local.PanalSuiteDatabase
 import com.panalsuite.mobile.data.local.SessionManager
 import com.panalsuite.mobile.data.remote.RetrofitFactory
+import com.panalsuite.mobile.data.remote.holiday.HolidayApi
 import com.panalsuite.mobile.data.remote.ticket.TicketApi
 import com.panalsuite.mobile.data.repository.AuthRepository
+import com.panalsuite.mobile.data.repository.HolidayRepository
 import com.panalsuite.mobile.data.repository.TicketRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,9 @@ class AppContainer(context: Context) {
 
     private val ticketApi: TicketApi =
         RetrofitFactory.create(BuildConfig.TICKET_SERVICE_URL).create(TicketApi::class.java)
+
+    private val holidayApi: HolidayApi =
+        RetrofitFactory.create(HolidayApi.BASE_URL).create(HolidayApi::class.java)
 
     val sessionManager = SessionManager(context)
 
@@ -39,4 +44,6 @@ class AppContainer(context: Context) {
         ticketApi = ticketApi,
         runInTransaction = { block -> database.withTransaction { block() } }
     )
+
+    val holidayRepository = HolidayRepository(holidayApi)
 }

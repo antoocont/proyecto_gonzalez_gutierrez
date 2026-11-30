@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     is SessionState.LoggedIn -> MainScaffold(
                         user = state.user,
                         ticketRepository = container.ticketRepository,
+                        holidayRepository = container.holidayRepository,
                         onLogout = mainViewModel::logout
                     )
                 }
