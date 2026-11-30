@@ -15,6 +15,7 @@ import com.panalsuite.mobile.data.remote.ticket.CreateTicketBody
 import com.panalsuite.mobile.data.remote.ticket.StatusChangeBody
 import com.panalsuite.mobile.data.remote.ticket.TicketApi
 import com.panalsuite.mobile.data.remote.ticket.TicketDto
+import com.panalsuite.mobile.data.remote.ticket.UpdateTicketBody
 import com.panalsuite.mobile.data.remote.ticket.toEntity
 import com.panalsuite.mobile.domain.model.Role
 import com.panalsuite.mobile.domain.model.TicketStatus
@@ -115,6 +116,34 @@ class TicketRepository(
                 commentDao.upsert(comment.toEntity())
             }
         }
+
+    suspend fun findTicket(ticketId: Long): TicketEntity? = ticketDao.findById(ticketId)
+
+    suspend fun updateTicket(ticketId: Long, actor: UserEntity, draft: NewTicket): Result<Unit> =
+        apiCall {
+            val updated = ticketApi.updateTicket(
+                ticketId,
+                UpdateTicketBody(
+                    title = draft.title.trim(),
+                    description = draft.description.trim(),
+                    branch = draft.branch.trim(),
+                    category = draft.category,
+                    priority = draft.priority,
+                    actorId = actor.id
+                )
+            )
+            saveTicketWithHistory(updated)
+        }
+
+    suspend fun deleteTicket(ticketId: Long): Result<Unit> = apiCall {
+        ticketApi.deleteTicket(ticketId)
+        ticketDao.deleteById(ticketId)
+    }
+
+    suspend fun deleteComment(ticketId: Long, commentId: Long): Result<Unit> = apiCall {
+        ticketApi.deleteComment(ticketId, commentId)
+        commentDao.deleteById(commentId)
+    }
 
     private suspend fun saveTicketWithHistory(ticket: TicketDto) {
         val history = ticketApi.getHistory(ticket.id)

@@ -47,6 +47,15 @@ data class CreateTicketBody(
     val requesterId: Long
 )
 
+data class UpdateTicketBody(
+    val title: String,
+    val description: String,
+    val branch: String,
+    val category: TicketCategory,
+    val priority: Priority,
+    val actorId: Long
+)
+
 data class StatusChangeBody(
     val status: TicketStatus,
     val actorId: Long
