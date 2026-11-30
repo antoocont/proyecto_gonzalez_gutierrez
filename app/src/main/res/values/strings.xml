@@ -71,4 +71,6 @@
     <string name="summary_by_priority">Por prioridad</string>
     <string name="summary_workload">Carga del equipo</string>
     <string name="summary_active_count">%1$d activos</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_dismiss">Cerrar</string>
 </resources>

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class WorkloadItem(
     val name: String,
@@ -33,8 +34,8 @@ data class SummaryUiState(
 )
 
 class SummaryViewModel(
-    repository: TicketRepository,
-    user: UserEntity
+    private val repository: TicketRepository,
+    private val user: UserEntity
 ) : ViewModel() {
 
     val uiState: StateFlow<SummaryUiState> = combine(
@@ -47,6 +48,10 @@ class SummaryViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SummaryUiState()
     )
+
+    init {
+        viewModelScope.launch { repository.refreshTicketsFor(user) }
+    }
 
     companion object {
         fun factory(repository: TicketRepository, user: UserEntity): ViewModelProvider.Factory =

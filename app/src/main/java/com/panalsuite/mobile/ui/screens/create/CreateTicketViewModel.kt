@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.panalsuite.mobile.data.local.entity.UserEntity
+import com.panalsuite.mobile.data.remote.toUserMessage
 import com.panalsuite.mobile.data.repository.NewTicket
 import com.panalsuite.mobile.data.repository.TicketRepository
 import com.panalsuite.mobile.domain.model.Priority
@@ -28,6 +29,7 @@ data class CreateTicketUiState(
     val branchError: Int? = null,
     val categoryError: Int? = null,
     val isSaving: Boolean = false,
+    val saveErrorMessage: String? = null,
     val createdTicketId: Long? = null
 )
 
@@ -85,9 +87,9 @@ class CreateTicketViewModel(
             return
         }
 
-        _uiState.update { it.copy(isSaving = true) }
+        _uiState.update { it.copy(isSaving = true, saveErrorMessage = null) }
         viewModelScope.launch {
-            val ticketId = repository.createTicket(
+            repository.createTicket(
                 requester = user,
                 draft = NewTicket(
                     title = current.title,
@@ -96,8 +98,13 @@ class CreateTicketViewModel(
                     category = category,
                     priority = current.priority
                 )
-            )
-            _uiState.value = CreateTicketUiState(createdTicketId = ticketId)
+            ).onSuccess { ticketId ->
+                _uiState.value = CreateTicketUiState(createdTicketId = ticketId)
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(isSaving = false, saveErrorMessage = error.toUserMessage())
+                }
+            }
         }
     }
 

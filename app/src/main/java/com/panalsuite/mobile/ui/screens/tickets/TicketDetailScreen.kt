@@ -24,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.panalsuite.mobile.R
 import com.panalsuite.mobile.data.local.entity.TicketEntity
 import com.panalsuite.mobile.domain.model.TicketStatus
+import com.panalsuite.mobile.ui.components.ErrorBanner
 import com.panalsuite.mobile.ui.components.HexagonShape
 import com.panalsuite.mobile.ui.components.PriorityLabel
 import com.panalsuite.mobile.ui.components.StatusChip
@@ -61,7 +63,20 @@ fun TicketDetailScreen(
         return
     }
     if (ticket == null) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            state.errorMessage?.let { message ->
+                ErrorBanner(
+                    message = message,
+                    onRetry = viewModel::refresh,
+                    onDismiss = viewModel::onErrorDismissed
+                )
+            }
             Text(
                 text = stringResource(R.string.ticket_not_found),
                 style = MaterialTheme.typography.bodyLarge,
@@ -72,11 +87,23 @@ fun TicketDetailScreen(
     }
 
     Column(modifier = modifier.fillMaxSize().imePadding()) {
+        if (state.isWorking) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            state.errorMessage?.let { message ->
+                item(key = "error") {
+                    ErrorBanner(
+                        message = message,
+                        onRetry = viewModel::refresh,
+                        onDismiss = viewModel::onErrorDismissed
+                    )
+                }
+            }
             item(key = "header") {
                 TicketHeader(
                     ticket = ticket,
@@ -89,6 +116,7 @@ fun TicketDetailScreen(
                     ManageCard(
                         nextStatuses = state.nextStatuses,
                         canAssign = state.canAssign,
+                        enabled = !state.isWorking,
                         onStatusChange = viewModel::onStatusChange,
                         onAssignToMe = viewModel::onAssignToMe
                     )
@@ -119,6 +147,7 @@ fun TicketDetailScreen(
         }
         CommentComposer(
             form = form,
+            enabled = !state.isWorking,
             onTextChange = viewModel::onCommentChange,
             onSend = viewModel::onSendComment
         )
@@ -197,6 +226,7 @@ private fun MetaRow(label: String, value: String) {
 private fun ManageCard(
     nextStatuses: List<TicketStatus>,
     canAssign: Boolean,
+    enabled: Boolean,
     onStatusChange: (TicketStatus) -> Unit,
     onAssignToMe: () -> Unit
 ) {
@@ -227,6 +257,7 @@ private fun ManageCard(
                     nextStatuses.forEach { next ->
                         OutlinedButton(
                             onClick = { onStatusChange(next) },
+                            enabled = enabled,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(stringResource(R.string.ticket_move_to, next.label))
@@ -237,6 +268,7 @@ private fun ManageCard(
             if (canAssign) {
                 Button(
                     onClick = onAssignToMe,
+                    enabled = enabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
@@ -319,6 +351,7 @@ private fun HistoryRow(entry: HistoryItem) {
 @Composable
 private fun CommentComposer(
     form: CommentFormState,
+    enabled: Boolean,
     onTextChange: (String) -> Unit,
     onSend: () -> Unit
 ) {
@@ -343,6 +376,7 @@ private fun CommentComposer(
             Spacer(Modifier.width(4.dp))
             IconButton(
                 onClick = onSend,
+                enabled = enabled,
                 modifier = Modifier.padding(top = 8.dp)
             ) {
                 Icon(
