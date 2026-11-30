@@ -1,22 +1,36 @@
 package com.panalsuite.mobile.data.repository
 
-import androidx.room.withTransaction
-import com.panalsuite.mobile.data.local.PanalSuiteDatabase
+import com.panalsuite.mobile.data.local.dao.CommentDao
+import com.panalsuite.mobile.data.local.dao.HistoryDao
+import com.panalsuite.mobile.data.local.dao.TicketDao
+import com.panalsuite.mobile.data.local.dao.UserDao
 import com.panalsuite.mobile.data.local.entity.CommentEntity
 import com.panalsuite.mobile.data.local.entity.TicketEntity
 import com.panalsuite.mobile.data.local.entity.TicketHistoryEntity
 import com.panalsuite.mobile.data.local.entity.UserEntity
+import com.panalsuite.mobile.data.remote.apiCall
+import com.panalsuite.mobile.data.remote.ticket.AssignBody
+import com.panalsuite.mobile.data.remote.ticket.CommentBody
+import com.panalsuite.mobile.data.remote.ticket.CreateTicketBody
+import com.panalsuite.mobile.data.remote.ticket.StatusChangeBody
+import com.panalsuite.mobile.data.remote.ticket.TicketApi
+import com.panalsuite.mobile.data.remote.ticket.TicketDto
+import com.panalsuite.mobile.data.remote.ticket.UpdateTicketBody
+import com.panalsuite.mobile.data.remote.ticket.toEntity
 import com.panalsuite.mobile.domain.model.Role
 import com.panalsuite.mobile.domain.model.TicketStatus
-import com.panalsuite.mobile.domain.model.TicketWorkflow
 import kotlinx.coroutines.flow.Flow
 
-class TicketRepository(private val database: PanalSuiteDatabase) {
+typealias TransactionRunner = suspend (suspend () -> Unit) -> Unit
 
-    private val ticketDao = database.ticketDao()
-    private val commentDao = database.commentDao()
-    private val historyDao = database.historyDao()
-    private val userDao = database.userDao()
+class TicketRepository(
+    private val ticketDao: TicketDao,
+    private val commentDao: CommentDao,
+    private val historyDao: HistoryDao,
+    private val userDao: UserDao,
+    private val ticketApi: TicketApi,
+    private val runInTransaction: TransactionRunner
+) {
 
     fun observeTicketsFor(user: UserEntity): Flow<List<TicketEntity>> = when (user.role) {
         Role.REQUESTER -> ticketDao.observeByRequester(user.id)
@@ -34,105 +48,109 @@ class TicketRepository(private val database: PanalSuiteDatabase) {
 
     fun observeUsers(): Flow<List<UserEntity>> = userDao.observeAll()
 
-    suspend fun changeStatus(ticketId: Long, newStatus: TicketStatus, actor: UserEntity) {
-        database.withTransaction { applyStatusChange(ticketId, newStatus, actor) }
-    }
-
-    suspend fun assignToMe(ticketId: Long, actor: UserEntity) {
-        database.withTransaction { applyAssignment(ticketId, actor) }
-    }
-
-    suspend fun addComment(ticketId: Long, author: UserEntity, message: String) {
-        database.withTransaction { insertComment(ticketId, author, message) }
-    }
-
-    private suspend fun applyStatusChange(
-        ticketId: Long,
-        newStatus: TicketStatus,
-        actor: UserEntity
-    ) {
-        val ticket = ticketDao.findById(ticketId) ?: return
-        if (newStatus !in TicketWorkflow.nextStatuses(ticket.status)) return
-        val now = System.currentTimeMillis()
-        ticketDao.update(ticket.copy(status = newStatus, updatedAt = now))
-        historyDao.insert(
-            TicketHistoryEntity(
-                ticketId = ticketId,
-                authorId = actor.id,
-                description = "Estado cambiado de ${ticket.status.label} a ${newStatus.label}",
-                createdAt = now
-            )
-        )
-    }
-
-    private suspend fun applyAssignment(ticketId: Long, actor: UserEntity) {
-        val ticket = ticketDao.findById(ticketId) ?: return
-        val now = System.currentTimeMillis()
-        val newStatus =
-            if (ticket.status == TicketStatus.OPEN) TicketStatus.IN_PROGRESS else ticket.status
-        ticketDao.update(ticket.copy(assigneeId = actor.id, status = newStatus, updatedAt = now))
-        historyDao.insert(
-            TicketHistoryEntity(
-                ticketId = ticketId,
-                authorId = actor.id,
-                description = "Responsable asignado: ${actor.fullName}",
-                createdAt = now
-            )
-        )
-        if (newStatus != ticket.status) {
-            historyDao.insert(
-                TicketHistoryEntity(
-                    ticketId = ticketId,
-                    authorId = actor.id,
-                    description = "Estado cambiado de ${ticket.status.label} a ${newStatus.label}",
-                    createdAt = now + 1
-                )
-            )
+    suspend fun refreshTicketsFor(user: UserEntity): Result<Unit> = apiCall {
+        val remote = when (user.role) {
+            Role.REQUESTER -> ticketApi.getTickets(requesterId = user.id)
+            Role.RESOLVER -> ticketApi.getTickets(team = user.team)
+            Role.SUPERVISOR -> ticketApi.getTickets()
+        }
+        val keepIds = remote.map { it.id }
+        runInTransaction {
+            when (user.role) {
+                Role.REQUESTER -> ticketDao.deleteByRequesterExcept(user.id, keepIds)
+                Role.RESOLVER -> ticketDao.deleteByTeamExcept(user.team, keepIds)
+                Role.SUPERVISOR -> ticketDao.deleteAllExcept(keepIds)
+            }
+            ticketDao.upsertAll(remote.map { it.toEntity() })
         }
     }
 
-    private suspend fun insertComment(ticketId: Long, author: UserEntity, message: String) {
-        val ticket = ticketDao.findById(ticketId) ?: return
-        val now = System.currentTimeMillis()
-        commentDao.insert(
-            CommentEntity(
-                ticketId = ticketId,
-                authorId = author.id,
-                message = message.trim(),
-                createdAt = now
-            )
-        )
-        ticketDao.update(ticket.copy(updatedAt = now))
+    suspend fun refreshTicketDetail(ticketId: Long): Result<Unit> = apiCall {
+        val ticket = ticketApi.getTicket(ticketId)
+        val comments = ticketApi.getComments(ticketId)
+        val history = ticketApi.getHistory(ticketId)
+        runInTransaction {
+            ticketDao.upsert(ticket.toEntity())
+            commentDao.deleteByTicket(ticketId)
+            commentDao.upsertAll(comments.map { it.toEntity() })
+            historyDao.deleteByTicket(ticketId)
+            historyDao.upsertAll(history.map { it.toEntity() })
+        }
     }
 
-    suspend fun createTicket(requester: UserEntity, draft: NewTicket): Long =
-        database.withTransaction { insertTicket(requester, draft) }
-
-    private suspend fun insertTicket(requester: UserEntity, draft: NewTicket): Long {
-        val now = System.currentTimeMillis()
-        val ticketId = ticketDao.insert(
-            TicketEntity(
+    suspend fun createTicket(requester: UserEntity, draft: NewTicket): Result<Long> = apiCall {
+        val created = ticketApi.createTicket(
+            CreateTicketBody(
                 title = draft.title.trim(),
                 description = draft.description.trim(),
+                branch = draft.branch.trim(),
                 category = draft.category,
                 priority = draft.priority,
-                status = TicketStatus.OPEN,
-                branch = draft.branch.trim(),
-                requesterId = requester.id,
-                assigneeId = null,
-                team = draft.team,
-                createdAt = now,
-                updatedAt = now
+                requesterId = requester.id
             )
         )
-        historyDao.insert(
-            TicketHistoryEntity(
-                ticketId = ticketId,
-                authorId = requester.id,
-                description = "Ticket creado",
-                createdAt = now
+        ticketDao.upsert(created.toEntity())
+        created.id
+    }
+
+    suspend fun changeStatus(
+        ticketId: Long,
+        newStatus: TicketStatus,
+        actor: UserEntity
+    ): Result<Unit> = apiCall {
+        val updated = ticketApi.changeStatus(ticketId, StatusChangeBody(newStatus, actor.id))
+        saveTicketWithHistory(updated)
+    }
+
+    suspend fun assignToMe(ticketId: Long, actor: UserEntity): Result<Unit> = apiCall {
+        val updated = ticketApi.assign(ticketId, AssignBody(actor.id))
+        saveTicketWithHistory(updated)
+    }
+
+    suspend fun addComment(ticketId: Long, author: UserEntity, message: String): Result<Unit> =
+        apiCall {
+            val comment = ticketApi.addComment(ticketId, CommentBody(author.id, message.trim()))
+            val ticket = ticketApi.getTicket(ticketId)
+            runInTransaction {
+                ticketDao.upsert(ticket.toEntity())
+                commentDao.upsert(comment.toEntity())
+            }
+        }
+
+    suspend fun findTicket(ticketId: Long): TicketEntity? = ticketDao.findById(ticketId)
+
+    suspend fun updateTicket(ticketId: Long, actor: UserEntity, draft: NewTicket): Result<Unit> =
+        apiCall {
+            val updated = ticketApi.updateTicket(
+                ticketId,
+                UpdateTicketBody(
+                    title = draft.title.trim(),
+                    description = draft.description.trim(),
+                    branch = draft.branch.trim(),
+                    category = draft.category,
+                    priority = draft.priority,
+                    actorId = actor.id
+                )
             )
-        )
-        return ticketId
+            saveTicketWithHistory(updated)
+        }
+
+    suspend fun deleteTicket(ticketId: Long): Result<Unit> = apiCall {
+        ticketApi.deleteTicket(ticketId)
+        ticketDao.deleteById(ticketId)
+    }
+
+    suspend fun deleteComment(ticketId: Long, commentId: Long): Result<Unit> = apiCall {
+        ticketApi.deleteComment(ticketId, commentId)
+        commentDao.deleteById(commentId)
+    }
+
+    private suspend fun saveTicketWithHistory(ticket: TicketDto) {
+        val history = ticketApi.getHistory(ticket.id)
+        runInTransaction {
+            ticketDao.upsert(ticket.toEntity())
+            historyDao.deleteByTicket(ticket.id)
+            historyDao.upsertAll(history.map { it.toEntity() })
+        }
     }
 }
