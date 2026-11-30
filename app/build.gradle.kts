@@ -18,10 +18,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        val apiHost = providers.gradleProperty("panalsuite.apiHost").getOrElse("10.0.2.2")
-        buildConfigField("String", "USER_SERVICE_URL", "\"http://$apiHost:8081/\"")
-        buildConfigField("String", "TICKET_SERVICE_URL", "\"http://$apiHost:8082/\"")
     }
 
     buildTypes {
@@ -37,7 +33,6 @@ android {
     }
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 }
 
@@ -58,9 +53,6 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.gson)
-    implementation(libs.okhttp.logging.interceptor)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

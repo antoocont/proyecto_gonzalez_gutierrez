@@ -46,17 +46,6 @@
     <string name="ticket_section_comments">Comentarios</string>
     <string name="ticket_comments_empty">Aún no hay comentarios.</string>
     <string name="ticket_section_history">Historial</string>
-    <string name="nav_edit_ticket">Editar ticket</string>
-    <string name="ticket_edit">Editar</string>
-    <string name="ticket_delete">Eliminar</string>
-    <string name="ticket_delete_title">¿Eliminar este ticket?</string>
-    <string name="ticket_delete_message">Se borrará junto con sus comentarios e historial. Esta acción no se puede deshacer.</string>
-    <string name="comment_delete">Eliminar comentario</string>
-    <string name="comment_delete_title">¿Eliminar este comentario?</string>
-    <string name="comment_delete_message">El comentario se borrará del ticket para todos los usuarios.</string>
-    <string name="edit_submit">Guardar cambios</string>
-    <string name="action_delete">Eliminar</string>
-    <string name="action_cancel">Cancelar</string>
     <string name="comment_hint">Escribe un comentario</string>
     <string name="comment_send">Enviar comentario</string>
     <string name="error_comment_required">Escribe un comentario</string>
@@ -82,6 +71,4 @@
     <string name="summary_by_priority">Por prioridad</string>
     <string name="summary_workload">Carga del equipo</string>
     <string name="summary_active_count">%1$d activos</string>
-    <string name="action_retry">Reintentar</string>
-    <string name="action_dismiss">Cerrar</string>
 </resources>

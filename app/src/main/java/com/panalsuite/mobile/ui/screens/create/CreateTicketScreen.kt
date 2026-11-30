@@ -172,14 +172,6 @@ fun CreateTicketScreen(
             }
         }
 
-        state.saveErrorMessage?.let { message ->
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-
         Button(
             onClick = viewModel::onSubmit,
             enabled = !state.isSaving,
@@ -187,11 +179,7 @@ fun CreateTicketScreen(
         ) {
             Text(
                 stringResource(
-                    when {
-                        state.isSaving -> R.string.create_saving
-                        state.isEditing -> R.string.edit_submit
-                        else -> R.string.create_submit
-                    }
+                    if (state.isSaving) R.string.create_saving else R.string.create_submit
                 )
             )
         }
