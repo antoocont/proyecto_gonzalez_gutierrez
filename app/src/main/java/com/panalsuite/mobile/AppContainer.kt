@@ -1,9 +1,12 @@
 package com.panalsuite.mobile
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.panalsuite.mobile.data.local.DatabaseSeeder
 import com.panalsuite.mobile.data.local.PanalSuiteDatabase
 import com.panalsuite.mobile.data.local.SessionManager
+import com.panalsuite.mobile.data.remote.RetrofitFactory
+import com.panalsuite.mobile.data.remote.ticket.TicketApi
 import com.panalsuite.mobile.data.repository.AuthRepository
 import com.panalsuite.mobile.data.repository.TicketRepository
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +20,9 @@ class AppContainer(context: Context) {
     private val database = PanalSuiteDatabase.getInstance(context)
     private val seedJob = applicationScope.async { DatabaseSeeder(database).seedIfEmpty() }
 
+    private val ticketApi: TicketApi =
+        RetrofitFactory.create(BuildConfig.TICKET_SERVICE_URL).create(TicketApi::class.java)
+
     val sessionManager = SessionManager(context)
 
     val authRepository = AuthRepository(
@@ -25,5 +31,12 @@ class AppContainer(context: Context) {
         awaitDatabaseReady = { seedJob.await() }
     )
 
-    val ticketRepository = TicketRepository(database)
+    val ticketRepository = TicketRepository(
+        ticketDao = database.ticketDao(),
+        commentDao = database.commentDao(),
+        historyDao = database.historyDao(),
+        userDao = database.userDao(),
+        ticketApi = ticketApi,
+        runInTransaction = { block -> database.withTransaction { block() } }
+    )
 }
