@@ -62,13 +62,10 @@ fun MainScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val isDetail = currentRoute == Routes.TICKET_DETAIL
-    val isEdit = currentRoute == Routes.EDIT_TICKET
     val showBottomBar = tabs.any { it.route == currentRoute }
 
     val title = if (isDetail) {
         stringResource(R.string.nav_ticket_detail)
-    } else if (isEdit) {
-        stringResource(R.string.nav_edit_ticket)
     } else {
         tabs.firstOrNull { it.route == currentRoute }
             ?.let { stringResource(it.labelRes) }
@@ -80,7 +77,7 @@ fun MainScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    if (isDetail || isEdit) {
+                    if (isDetail) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -184,24 +181,7 @@ fun MainScaffold(
                 val detailViewModel: TicketDetailViewModel = viewModel(
                     factory = TicketDetailViewModel.factory(ticketRepository, user, ticketId)
                 )
-                TicketDetailScreen(
-                    viewModel = detailViewModel,
-                    onEdit = { id -> navController.navigate(Routes.editTicket(id)) },
-                    onDeleted = { navController.popBackStack() }
-                )
-            }
-            composable(
-                route = Routes.EDIT_TICKET,
-                arguments = listOf(navArgument(Routes.TICKET_ID_ARG) { type = NavType.LongType })
-            ) { entry ->
-                val ticketId = entry.arguments?.getLong(Routes.TICKET_ID_ARG) ?: 0L
-                val editViewModel: CreateTicketViewModel = viewModel(
-                    factory = CreateTicketViewModel.factory(ticketRepository, user, ticketId)
-                )
-                CreateTicketScreen(
-                    viewModel = editViewModel,
-                    onCreated = { navController.popBackStack() }
-                )
+                TicketDetailScreen(viewModel = detailViewModel)
             }
         }
     }
