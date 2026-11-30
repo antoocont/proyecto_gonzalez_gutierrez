@@ -18,14 +18,17 @@ const val MESSAGE_NO_CONNECTION =
             "y que la app tenga el permiso de red local."
 const val MESSAGE_UNEXPECTED = "Ocurrió un error inesperado. Intenta de nuevo."
 
-suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
+suspend fun <T> apiCall(
+    noConnectionMessage: String = MESSAGE_NO_CONNECTION,
+    block: suspend () -> T
+): Result<T> = try {
     Result.success(block())
 } catch (exception: HttpException) {
     Result.failure(RemoteException(messageFrom(exception)))
 } catch (exception: SocketTimeoutException) {
     Result.failure(RemoteException(MESSAGE_TIMEOUT))
 } catch (exception: IOException) {
-    Result.failure(RemoteException(MESSAGE_NO_CONNECTION))
+    Result.failure(RemoteException(noConnectionMessage))
 }
 
 internal fun messageFrom(exception: HttpException): String {

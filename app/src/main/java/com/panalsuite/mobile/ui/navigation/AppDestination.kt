@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +47,12 @@ enum class AppDestination(
         labelRes = R.string.nav_all_tickets,
         icon = Icons.Outlined.ConfirmationNumber,
         allowedRoles = setOf(Role.SUPERVISOR)
+    ),
+    HOLIDAYS(
+        route = "holidays",
+        labelRes = R.string.nav_holidays,
+        icon = Icons.Outlined.Event,
+        allowedRoles = Role.entries.toSet()
     ),
     PROFILE(
         route = "profile",

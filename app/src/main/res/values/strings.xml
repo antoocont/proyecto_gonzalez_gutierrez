@@ -83,5 +83,10 @@
     <string name="summary_workload">Carga del equipo</string>
     <string name="summary_active_count">%1$d activos</string>
     <string name="action_retry">Reintentar</string>
+    <string name="nav_holidays">Feriados</string>
+    <string name="holidays_intro">Próximos feriados en Chile. Los plazos de atención de los tickets no corren en estos días.</string>
+    <string name="holidays_next">Próximo feriado</string>
+    <string name="holidays_weekend">Cae en fin de semana</string>
+    <string name="holidays_empty">No hay feriados próximos para mostrar</string>
     <string name="action_dismiss">Cerrar</string>
 </resources>
