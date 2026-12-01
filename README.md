@@ -33,6 +33,19 @@ En cadenas con muchas sucursales, los problemas (cajas que no encienden, falta d
 - **Recurso nativo**: notificaciones del sistema al crear un ticket o cambiar su estado, con el permiso `POST_NOTIFICATIONS` (concedido, denegado y denegado permanentemente).
 - Material 3, formularios con validación por campo, navegación por rol y animaciones (transiciones, barra inferior, tarjetas, gráficos del resumen).
 
+### Reglas de validación (expresiones regulares)
+
+Se aplican en la app (`Validators.kt`) y otra vez en el backend (`@Pattern` en los DTO), porque el servidor no debe confiar en la app.
+
+| Campo | Regla |
+|---|---|
+| Título y descripción | Solo letras (con tildes y ñ), números y signos comunes `. , ; : ¡ ! ¿ ? ( ) - _ / # ' " % & ° + @ $ *`, y **al menos 3 letras**. Rechaza `.-.-.-.-`, `12345` o `<script>` |
+| Sucursal | Letras, números, espacios y `. , ' # ° / -`, con al menos 3 letras |
+| Comentario | Signos comunes y al menos 2 letras |
+| Correo | `usuario@dominio.ext` (extensión de 2 o más letras) |
+| Contraseña (crear usuario) | 8 a 64 caracteres sin espacios, con al menos una letra y un número |
+| Nombre / Equipo | Palabras de letras (y números en Equipo) separadas por espacio, guion o apóstrofo |
+
 ### Cuentas de prueba
 
 Contraseña de todas: **`Demo1234`** (la pantalla de login tiene accesos rápidos).
@@ -245,7 +258,7 @@ start app\build\reports\jacoco\jacocoTestReport\html\index.html
 .\gradlew.bat jacocoCoverageVerification
 ```
 
-- **104 pruebas** (JUnit 4 + MockK) sobre ViewModels, repositorios, capa de red, dominio, utilidades y notificaciones.
+- **106 pruebas** (JUnit 4 + MockK) sobre ViewModels, repositorios, capa de red, dominio, utilidades y notificaciones.
 - Cobertura de líneas de la lógica: **99,3%**; `jacocoCoverageVerification` falla si baja de 80%.
 - **Qué se simula:** `TicketApi`, `UserApi` y `HolidayApi` (sin red), DAO de Room y DataStore (sin dispositivo), repositorios en las pruebas de ViewModel y el notificador.
 - **Excluido de la cobertura:** pantallas Compose, tema, navegación y componentes visuales (se prueban con pruebas instrumentadas), Room/DataStore/`MainActivity`/notificador Android (requieren dispositivo) y `RetrofitFactory` (configuración). La regla está en `app/build.gradle.kts`.
