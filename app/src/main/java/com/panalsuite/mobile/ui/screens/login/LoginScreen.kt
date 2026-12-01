@@ -223,7 +223,7 @@ private fun LoginForm(
             keyboardActions = KeyboardActions(onDone = { onLoginClick() })
         )
 
-        AnimatedVisibility(visible = state.loginError) {
+        AnimatedVisibility(visible = state.loginError || state.errorMessage != null) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -242,7 +242,7 @@ private fun LoginForm(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.error_invalid_credentials),
+                        text = state.errorMessage ?: stringResource(R.string.error_invalid_credentials),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
