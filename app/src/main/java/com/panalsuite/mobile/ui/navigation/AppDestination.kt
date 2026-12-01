@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -47,6 +48,12 @@ enum class AppDestination(
         icon = Icons.Outlined.ConfirmationNumber,
         allowedRoles = setOf(Role.SUPERVISOR)
     ),
+    HOLIDAYS(
+        route = "holidays",
+        labelRes = R.string.nav_holidays,
+        icon = Icons.Outlined.Event,
+        allowedRoles = Role.entries.toSet()
+    ),
     PROFILE(
         route = "profile",
         labelRes = R.string.nav_profile,
@@ -63,6 +70,9 @@ enum class AppDestination(
 object Routes {
     const val TICKET_ID_ARG = "ticketId"
     const val TICKET_DETAIL = "ticket/{$TICKET_ID_ARG}"
+    const val EDIT_TICKET = "ticket/{$TICKET_ID_ARG}/edit"
 
     fun ticketDetail(ticketId: Long): String = "ticket/$ticketId"
+
+    fun editTicket(ticketId: Long): String = "ticket/$ticketId/edit"
 }

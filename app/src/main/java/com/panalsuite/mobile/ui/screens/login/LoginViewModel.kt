@@ -21,7 +21,8 @@ data class LoginUiState(
     @StringRes val emailError: Int? = null,
     @StringRes val passwordError: Int? = null,
     val isLoading: Boolean = false,
-    val loginError: Boolean = false
+    val loginError: Boolean = false,
+    val errorMessage: String? = null
 )
 
 class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
@@ -30,11 +31,11 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
     fun onEmailChange(value: String) {
-        _uiState.update { it.copy(email = value, emailError = null, loginError = false) }
+        _uiState.update { it.copy(email = value, emailError = null, loginError = false, errorMessage = null) }
     }
 
     fun onPasswordChange(value: String) {
-        _uiState.update { it.copy(password = value, passwordError = null, loginError = false) }
+        _uiState.update { it.copy(password = value, passwordError = null, loginError = false, errorMessage = null) }
     }
 
     fun onDemoAccountSelected(account: DemoAccount) {
@@ -61,11 +62,13 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, loginError = false) }
-            when (authRepository.login(current.email, current.password)) {
+            _uiState.update { it.copy(isLoading = true, loginError = false, errorMessage = null) }
+            when (val result = authRepository.login(current.email, current.password)) {
                 is LoginResult.Success -> _uiState.value = LoginUiState()
                 LoginResult.InvalidCredentials ->
                     _uiState.update { it.copy(isLoading = false, loginError = true) }
+                is LoginResult.Error ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
             }
         }
     }
