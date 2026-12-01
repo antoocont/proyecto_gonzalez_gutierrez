@@ -90,6 +90,10 @@
     <string name="error_branch_required">Ingresa la sucursal</string>
     <string name="error_branch_too_short">La sucursal debe tener al menos 3 caracteres</string>
     <string name="error_category_required">Elige una categoría</string>
+    <string name="error_title_invalid">Usa al menos 3 letras y solo letras, números o signos comunes</string>
+    <string name="error_description_invalid">Describe el problema con palabras: al menos 3 letras y solo signos comunes</string>
+    <string name="error_branch_invalid">Usa al menos 3 letras y solo letras, números, espacios o . , # ° / -</string>
+    <string name="error_comment_invalid">Escribe al menos 2 letras y usa solo signos comunes</string>
     <string name="summary_total">Total de tickets</string>
     <string name="summary_critical">Críticos activos</string>
     <string name="summary_by_status">Tickets por estado</string>

@@ -83,6 +83,28 @@ class DomainAndUtilTest {
     }
 
     @Test
+    fun regex_rejectsSymbolOnlyAndUnsafeText() {
+        assertEquals(R.string.error_title_invalid, Validators.validateTicketTitle(".-.-.-.-..-."))
+        assertEquals(R.string.error_title_invalid, Validators.validateTicketTitle("12345 678"))
+        assertEquals(R.string.error_title_invalid, Validators.validateTicketTitle("<script>"))
+        assertEquals(R.string.error_description_invalid, Validators.validateTicketDescription(".-.-.-.-.-.-.-"))
+        assertEquals(R.string.error_description_invalid, Validators.validateTicketDescription("Falla {grave} [caja]"))
+        assertEquals(R.string.error_branch_invalid, Validators.validateBranch("---"))
+        assertEquals(R.string.error_branch_invalid, Validators.validateBranch("Tienda <Centro>"))
+        assertEquals(R.string.error_comment_invalid, Validators.validateComment("..."))
+        assertEquals(R.string.error_comment_invalid, Validators.validateComment("a"))
+    }
+
+    @Test
+    fun regex_acceptsRealisticText() {
+        assertNull(Validators.validateTicketTitle("¿POS de la caja 3 no enciende?"))
+        assertNull(Validators.validateTicketDescription("Desde las 9:00 no hay red Wi-Fi (sucursal #2).\nRevisar router."))
+        assertNull(Validators.validateBranch("Farmacia Ñuñoa #2"))
+        assertNull(Validators.validateBranch("Av. O'Higgins 1/2"))
+        assertNull(Validators.validateComment("Ok, listo"))
+    }
+
+    @Test
     fun timeFormat_relative() {
         val now = 10L * 24 * 60 * 60 * 1000
         assertEquals("ahora", TimeFormat.relative(now - 30_000, now))
