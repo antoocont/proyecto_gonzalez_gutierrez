@@ -8,6 +8,7 @@ import com.panalsuite.mobile.data.local.SessionManager
 import com.panalsuite.mobile.data.remote.RetrofitFactory
 import com.panalsuite.mobile.data.remote.holiday.HolidayApi
 import com.panalsuite.mobile.data.remote.ticket.TicketApi
+import com.panalsuite.mobile.data.remote.user.UserApi
 import com.panalsuite.mobile.data.repository.AuthRepository
 import com.panalsuite.mobile.data.repository.HolidayRepository
 import com.panalsuite.mobile.data.repository.TicketRepository
@@ -25,6 +26,9 @@ class AppContainer(context: Context) {
     private val ticketApi: TicketApi =
         RetrofitFactory.create(BuildConfig.TICKET_SERVICE_URL).create(TicketApi::class.java)
 
+    private val userApi: UserApi =
+        RetrofitFactory.create(BuildConfig.USER_SERVICE_URL).create(UserApi::class.java)
+
     private val holidayApi: HolidayApi =
         RetrofitFactory.create(HolidayApi.BASE_URL).create(HolidayApi::class.java)
 
@@ -33,6 +37,7 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(
         userDao = database.userDao(),
         sessionManager = sessionManager,
+        userApi = userApi,
         awaitDatabaseReady = { seedJob.await() }
     )
 
