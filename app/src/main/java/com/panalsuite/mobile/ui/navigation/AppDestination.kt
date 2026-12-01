@@ -63,6 +63,9 @@ enum class AppDestination(
 object Routes {
     const val TICKET_ID_ARG = "ticketId"
     const val TICKET_DETAIL = "ticket/{$TICKET_ID_ARG}"
+    const val EDIT_TICKET = "ticket/{$TICKET_ID_ARG}/edit"
 
     fun ticketDetail(ticketId: Long): String = "ticket/$ticketId"
+
+    fun editTicket(ticketId: Long): String = "ticket/$ticketId/edit"
 }

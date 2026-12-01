@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.panalsuite.mobile.data.local.entity.TicketEntity
 import com.panalsuite.mobile.data.local.entity.UserEntity
+import com.panalsuite.mobile.data.remote.toUserMessage
 import com.panalsuite.mobile.data.repository.TicketRepository
 import com.panalsuite.mobile.domain.model.Role
 import com.panalsuite.mobile.domain.model.TicketStatus
@@ -26,7 +27,8 @@ data class CommentItem(
     val authorName: String,
     val authorRole: Role?,
     val message: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val canDelete: Boolean = false
 )
 
 data class HistoryItem(
@@ -45,7 +47,19 @@ data class TicketDetailUiState(
     val canAssign: Boolean = false,
     val nextStatuses: List<TicketStatus> = emptyList(),
     val comments: List<CommentItem> = emptyList(),
-    val history: List<HistoryItem> = emptyList()
+    val history: List<HistoryItem> = emptyList(),
+    val isWorking: Boolean = false,
+    val errorMessage: String? = null,
+    val canEdit: Boolean = false,
+    val canDelete: Boolean = false,
+    val isDeleted: Boolean = false
+)
+
+private data class ActionState(
+    val isRefreshing: Boolean = true,
+    val isWorking: Boolean = false,
+    val errorMessage: String? = null,
+    val isDeleted: Boolean = false
 )
 
 data class CommentFormState(
@@ -60,16 +74,27 @@ class TicketDetailViewModel(
 ) : ViewModel() {
 
     private val canManage = user.role != Role.REQUESTER
+    private val actionState = MutableStateFlow(ActionState())
 
     val uiState: StateFlow<TicketDetailUiState> = combine(
         repository.observeTicket(ticketId),
         repository.observeUsers(),
         repository.observeComments(ticketId),
-        repository.observeHistory(ticketId)
-    ) { ticket, users, comments, history ->
+        repository.observeHistory(ticketId),
+        actionState
+    ) { ticket, users, comments, history, action ->
         val usersById = users.associateBy { it.id }
         TicketDetailUiState(
-            isLoading = false,
+            isLoading = ticket == null && action.isRefreshing,
+            isWorking = action.isWorking,
+            errorMessage = action.errorMessage,
+            isDeleted = action.isDeleted,
+            canEdit = ticket != null &&
+                    ticket.status != TicketStatus.CLOSED &&
+                    isOwnerOrSupervisor(ticket),
+            canDelete = ticket != null &&
+                    ticket.status == TicketStatus.OPEN &&
+                    isOwnerOrSupervisor(ticket),
             ticket = ticket,
             requesterName = ticket?.let { usersById[it.requesterId]?.fullName }.orEmpty(),
             assigneeName = ticket?.assigneeId?.let { usersById[it]?.fullName },
@@ -90,7 +115,9 @@ class TicketDetailViewModel(
                     authorName = author?.fullName.orEmpty(),
                     authorRole = author?.role,
                     message = comment.message,
-                    createdAt = comment.createdAt
+                    createdAt = comment.createdAt,
+                    canDelete = comment.authorId == user.id &&
+                            ticket?.status != TicketStatus.CLOSED
                 )
             },
             history = history.map { entry ->
@@ -115,6 +142,27 @@ class TicketDetailViewModel(
         _form.update { it.copy(text = text, error = null) }
     }
 
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        actionState.update { it.copy(isRefreshing = true, errorMessage = null) }
+        viewModelScope.launch {
+            val result = repository.refreshTicketDetail(ticketId)
+            actionState.update {
+                it.copy(
+                    isRefreshing = false,
+                    errorMessage = result.exceptionOrNull()?.toUserMessage()
+                )
+            }
+        }
+    }
+
+    fun onErrorDismissed() {
+        actionState.update { it.copy(errorMessage = null) }
+    }
+
     fun onSendComment() {
         val message = _form.value.text
         val error = Validators.validateComment(message)
@@ -122,18 +170,57 @@ class TicketDetailViewModel(
             _form.update { it.copy(error = error) }
             return
         }
-        viewModelScope.launch {
+        runAction(onSuccess = { _form.value = CommentFormState() }) {
             repository.addComment(ticketId, user, message)
-            _form.value = CommentFormState()
         }
     }
 
     fun onStatusChange(newStatus: TicketStatus) {
-        viewModelScope.launch { repository.changeStatus(ticketId, newStatus, user) }
+        runAction { repository.changeStatus(ticketId, newStatus, user) }
     }
 
     fun onAssignToMe() {
-        viewModelScope.launch { repository.assignToMe(ticketId, user) }
+        runAction { repository.assignToMe(ticketId, user) }
+    }
+
+    fun onDeleteTicket() {
+        if (actionState.value.isWorking) return
+        actionState.update { it.copy(isWorking = true, errorMessage = null) }
+        viewModelScope.launch {
+            val result = repository.deleteTicket(ticketId)
+            actionState.update {
+                it.copy(
+                    isWorking = false,
+                    isDeleted = result.isSuccess,
+                    errorMessage = result.exceptionOrNull()?.toUserMessage()
+                )
+            }
+        }
+    }
+
+    fun onDeleteComment(commentId: Long) {
+        runAction { repository.deleteComment(ticketId, commentId) }
+    }
+
+    private fun isOwnerOrSupervisor(ticket: TicketEntity): Boolean =
+        user.role == Role.SUPERVISOR || ticket.requesterId == user.id
+
+    private fun runAction(
+        onSuccess: () -> Unit = {},
+        action: suspend () -> Result<Unit>
+    ) {
+        if (actionState.value.isWorking) return
+        actionState.update { it.copy(isWorking = true, errorMessage = null) }
+        viewModelScope.launch {
+            val result = action()
+            if (result.isSuccess) onSuccess()
+            actionState.update {
+                it.copy(
+                    isWorking = false,
+                    errorMessage = result.exceptionOrNull()?.toUserMessage()
+                )
+            }
+        }
     }
 
     companion object {

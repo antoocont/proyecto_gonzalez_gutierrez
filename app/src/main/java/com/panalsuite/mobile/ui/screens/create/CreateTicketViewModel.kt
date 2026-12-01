@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.panalsuite.mobile.data.local.entity.UserEntity
+import com.panalsuite.mobile.data.remote.toUserMessage
 import com.panalsuite.mobile.data.repository.NewTicket
 import com.panalsuite.mobile.data.repository.TicketRepository
 import com.panalsuite.mobile.domain.model.Priority
@@ -27,17 +28,39 @@ data class CreateTicketUiState(
     val descriptionError: Int? = null,
     val branchError: Int? = null,
     val categoryError: Int? = null,
+    val isEditing: Boolean = false,
     val isSaving: Boolean = false,
+    val saveErrorMessage: String? = null,
     val createdTicketId: Long? = null
 )
 
 class CreateTicketViewModel(
     private val repository: TicketRepository,
-    private val user: UserEntity
+    private val user: UserEntity,
+    private val editingTicketId: Long? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CreateTicketUiState())
+    private val _uiState = MutableStateFlow(CreateTicketUiState(isEditing = editingTicketId != null))
     val uiState: StateFlow<CreateTicketUiState> = _uiState.asStateFlow()
+
+    init {
+        editingTicketId?.let { loadTicket(it) }
+    }
+
+    private fun loadTicket(ticketId: Long) {
+        viewModelScope.launch {
+            val ticket = repository.findTicket(ticketId) ?: return@launch
+            _uiState.update {
+                it.copy(
+                    title = ticket.title,
+                    description = ticket.description,
+                    branch = ticket.branch,
+                    category = ticket.category,
+                    priority = ticket.priority
+                )
+            }
+        }
+    }
 
     fun onTitleChange(value: String) {
         _uiState.update { it.copy(title = value, titleError = null) }
@@ -85,26 +108,40 @@ class CreateTicketViewModel(
             return
         }
 
-        _uiState.update { it.copy(isSaving = true) }
+        val draft = NewTicket(
+            title = current.title,
+            description = current.description,
+            branch = current.branch,
+            category = category,
+            priority = current.priority
+        )
+        _uiState.update { it.copy(isSaving = true, saveErrorMessage = null) }
         viewModelScope.launch {
-            val ticketId = repository.createTicket(
-                requester = user,
-                draft = NewTicket(
-                    title = current.title,
-                    description = current.description,
-                    branch = current.branch,
-                    category = category,
-                    priority = current.priority
+            val result = if (editingTicketId == null) {
+                repository.createTicket(requester = user, draft = draft)
+            } else {
+                repository.updateTicket(editingTicketId, user, draft).map { editingTicketId }
+            }
+            result.onSuccess { ticketId ->
+                _uiState.value = CreateTicketUiState(
+                    isEditing = editingTicketId != null,
+                    createdTicketId = ticketId
                 )
-            )
-            _uiState.value = CreateTicketUiState(createdTicketId = ticketId)
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(isSaving = false, saveErrorMessage = error.toUserMessage())
+                }
+            }
         }
     }
 
     companion object {
-        fun factory(repository: TicketRepository, user: UserEntity): ViewModelProvider.Factory =
-            viewModelFactory {
-                initializer { CreateTicketViewModel(repository, user) }
-            }
+        fun factory(
+            repository: TicketRepository,
+            user: UserEntity,
+            editingTicketId: Long? = null
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { CreateTicketViewModel(repository, user, editingTicketId) }
+        }
     }
 }
