@@ -9,6 +9,8 @@ import com.panalsuite.mobile.data.local.entity.TicketEntity
 import com.panalsuite.mobile.data.local.entity.UserEntity
 import com.panalsuite.mobile.data.remote.toUserMessage
 import com.panalsuite.mobile.data.repository.TicketRepository
+import com.panalsuite.mobile.notifications.TicketEventNotifier
+import com.panalsuite.mobile.notifications.ticketNotifier
 import com.panalsuite.mobile.domain.model.Role
 import com.panalsuite.mobile.domain.model.TicketStatus
 import com.panalsuite.mobile.domain.model.TicketWorkflow
@@ -70,7 +72,8 @@ data class CommentFormState(
 class TicketDetailViewModel(
     private val repository: TicketRepository,
     private val user: UserEntity,
-    private val ticketId: Long
+    private val ticketId: Long,
+    private val notifier: TicketEventNotifier = TicketEventNotifier.None
 ) : ViewModel() {
 
     private val canManage = user.role != Role.REQUESTER
@@ -176,7 +179,10 @@ class TicketDetailViewModel(
     }
 
     fun onStatusChange(newStatus: TicketStatus) {
-        runAction { repository.changeStatus(ticketId, newStatus, user) }
+        val title = uiState.value.ticket?.title.orEmpty()
+        runAction(onSuccess = { notifier.ticketStatusChanged(ticketId, title, newStatus) }) {
+            repository.changeStatus(ticketId, newStatus, user)
+        }
     }
 
     fun onAssignToMe() {
@@ -229,7 +235,7 @@ class TicketDetailViewModel(
             user: UserEntity,
             ticketId: Long
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { TicketDetailViewModel(repository, user, ticketId) }
+            initializer { TicketDetailViewModel(repository, user, ticketId, ticketNotifier()) }
         }
     }
 }

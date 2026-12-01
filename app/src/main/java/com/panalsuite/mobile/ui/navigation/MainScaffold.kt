@@ -38,9 +38,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.panalsuite.mobile.R
 import com.panalsuite.mobile.data.local.entity.UserEntity
+import com.panalsuite.mobile.data.repository.HolidayRepository
 import com.panalsuite.mobile.data.repository.TicketRepository
 import com.panalsuite.mobile.ui.screens.create.CreateTicketScreen
 import com.panalsuite.mobile.ui.screens.create.CreateTicketViewModel
+import com.panalsuite.mobile.ui.screens.holidays.HolidaysScreen
+import com.panalsuite.mobile.ui.screens.holidays.HolidaysViewModel
 import com.panalsuite.mobile.ui.screens.profile.ProfileScreen
 import com.panalsuite.mobile.ui.screens.summary.SummaryScreen
 import com.panalsuite.mobile.ui.screens.summary.SummaryViewModel
@@ -55,6 +58,7 @@ import com.panalsuite.mobile.ui.theme.Navy
 fun MainScaffold(
     user: UserEntity,
     ticketRepository: TicketRepository,
+    holidayRepository: HolidayRepository,
     onLogout: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -166,6 +170,12 @@ fun MainScaffold(
                                     navController.navigate(Routes.ticketDetail(ticketId))
                                 }
                             )
+                        }
+                        AppDestination.HOLIDAYS -> {
+                            val holidaysViewModel: HolidaysViewModel = viewModel(
+                                factory = HolidaysViewModel.factory(holidayRepository)
+                            )
+                            HolidaysScreen(viewModel = holidaysViewModel)
                         }
                         AppDestination.SUMMARY -> {
                             val summaryViewModel: SummaryViewModel = viewModel(

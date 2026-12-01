@@ -28,6 +28,20 @@
     <string name="profile_email">Correo</string>
     <string name="profile_team">Equipo</string>
     <string name="profile_logout">Cerrar sesión</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_granted">Activadas. Te avisaremos cuando crees un ticket o cambie su estado.</string>
+    <string name="notifications_not_requested">Actívalas para enterarte cuando tus tickets cambien de estado.</string>
+    <string name="notifications_denied">Sin este permiso no podemos avisarte cuando tus tickets avancen. Puedes volver a intentarlo.</string>
+    <string name="notifications_blocked">Las notificaciones están bloqueadas. Actívalas desde los ajustes del teléfono.</string>
+    <string name="notifications_enable">Activar notificaciones</string>
+    <string name="notifications_open_settings">Abrir ajustes</string>
+    <string name="notifications_send_test">Enviar notificación de prueba</string>
+    <string name="notification_channel_name">Actualizaciones de tickets</string>
+    <string name="notification_channel_description">Avisos cuando se crea un ticket o cambia su estado</string>
+    <string name="notification_ticket_created">Ticket #%1$d creado</string>
+    <string name="notification_status_changed">Ticket #%1$d: %2$s</string>
+    <string name="notification_test_title">PanalSuite</string>
+    <string name="notification_test_text">Las notificaciones funcionan correctamente.</string>
     <string name="tickets_filter_all">Todos</string>
     <string name="tickets_results">Resultados: %1$d</string>
     <string name="tickets_empty">No hay tickets para mostrar</string>
@@ -83,5 +97,10 @@
     <string name="summary_workload">Carga del equipo</string>
     <string name="summary_active_count">%1$d activos</string>
     <string name="action_retry">Reintentar</string>
+    <string name="nav_holidays">Feriados</string>
+    <string name="holidays_intro">Próximos feriados en Chile. Los plazos de atención de los tickets no corren en estos días.</string>
+    <string name="holidays_next">Próximo feriado</string>
+    <string name="holidays_weekend">Cae en fin de semana</string>
+    <string name="holidays_empty">No hay feriados próximos para mostrar</string>
     <string name="action_dismiss">Cerrar</string>
 </resources>

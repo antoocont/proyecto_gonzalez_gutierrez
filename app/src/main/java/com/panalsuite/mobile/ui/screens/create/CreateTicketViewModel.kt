@@ -9,6 +9,8 @@ import com.panalsuite.mobile.data.local.entity.UserEntity
 import com.panalsuite.mobile.data.remote.toUserMessage
 import com.panalsuite.mobile.data.repository.NewTicket
 import com.panalsuite.mobile.data.repository.TicketRepository
+import com.panalsuite.mobile.notifications.TicketEventNotifier
+import com.panalsuite.mobile.notifications.ticketNotifier
 import com.panalsuite.mobile.domain.model.Priority
 import com.panalsuite.mobile.domain.model.TicketCategory
 import com.panalsuite.mobile.util.Validators
@@ -37,7 +39,8 @@ data class CreateTicketUiState(
 class CreateTicketViewModel(
     private val repository: TicketRepository,
     private val user: UserEntity,
-    private val editingTicketId: Long? = null
+    private val editingTicketId: Long? = null,
+    private val notifier: TicketEventNotifier = TicketEventNotifier.None
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateTicketUiState(isEditing = editingTicketId != null))
@@ -123,6 +126,7 @@ class CreateTicketViewModel(
                 repository.updateTicket(editingTicketId, user, draft).map { editingTicketId }
             }
             result.onSuccess { ticketId ->
+                if (editingTicketId == null) notifier.ticketCreated(ticketId, draft.title.trim())
                 _uiState.value = CreateTicketUiState(
                     isEditing = editingTicketId != null,
                     createdTicketId = ticketId
@@ -141,7 +145,9 @@ class CreateTicketViewModel(
             user: UserEntity,
             editingTicketId: Long? = null
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { CreateTicketViewModel(repository, user, editingTicketId) }
+            initializer {
+                CreateTicketViewModel(repository, user, editingTicketId, ticketNotifier())
+            }
         }
     }
 }
