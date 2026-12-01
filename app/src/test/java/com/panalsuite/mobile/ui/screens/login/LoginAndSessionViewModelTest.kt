@@ -96,6 +96,23 @@ class LoginAndSessionViewModelTest {
     }
 
     @Test
+    fun login_serverUnavailable_showsMessage() = runTest {
+        coEvery { authRepository.login(any(), any()) } returns
+                LoginResult.Error("No se pudo conectar con el servidor.")
+        val viewModel = LoginViewModel(authRepository)
+
+        viewModel.onEmailChange("camila.rojas@panalsuite.test")
+        viewModel.onPasswordChange("Demo1234")
+        viewModel.onLoginClick()
+
+        assertEquals("No se pudo conectar con el servidor.", viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.loginError)
+
+        viewModel.onEmailChange("diego.fuentes@panalsuite.test")
+        assertNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
     fun login_whileLoading_isIgnored() = runTest {
         val pending = CompletableDeferred<LoginResult>()
         coEvery { authRepository.login(any(), any()) } coAnswers { pending.await() }

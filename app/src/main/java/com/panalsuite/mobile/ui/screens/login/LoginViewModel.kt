@@ -24,7 +24,6 @@ data class LoginUiState(
     val loginError: Boolean = false,
     val errorMessage: String? = null
 )
-)
 
 class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
