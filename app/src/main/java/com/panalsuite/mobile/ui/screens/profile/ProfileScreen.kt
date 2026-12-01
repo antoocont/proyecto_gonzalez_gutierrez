@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.panalsuite.mobile.R
 import com.panalsuite.mobile.data.local.entity.UserEntity
 import com.panalsuite.mobile.ui.components.HexagonShape
+import com.panalsuite.mobile.ui.components.NotificationPermissionCard
 import com.panalsuite.mobile.ui.theme.Amber
 import com.panalsuite.mobile.ui.theme.Navy
 
@@ -39,6 +42,7 @@ fun ProfileScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -83,6 +87,8 @@ fun ProfileScreen(
                 InfoRow(label = stringResource(R.string.profile_team), value = user.team)
             }
         }
+        Spacer(Modifier.height(16.dp))
+        NotificationPermissionCard()
         Spacer(Modifier.height(32.dp))
         Button(
             onClick = onLogout,

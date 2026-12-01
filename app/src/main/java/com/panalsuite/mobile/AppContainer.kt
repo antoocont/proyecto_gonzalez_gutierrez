@@ -12,6 +12,7 @@ import com.panalsuite.mobile.data.remote.user.UserApi
 import com.panalsuite.mobile.data.repository.AuthRepository
 import com.panalsuite.mobile.data.repository.HolidayRepository
 import com.panalsuite.mobile.data.repository.TicketRepository
+import com.panalsuite.mobile.notifications.AndroidTicketNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,8 @@ class AppContainer(context: Context) {
         RetrofitFactory.create(HolidayApi.BASE_URL).create(HolidayApi::class.java)
 
     val sessionManager = SessionManager(context)
+
+    val ticketNotifier = AndroidTicketNotifier(context)
 
     val authRepository = AuthRepository(
         userDao = database.userDao(),
